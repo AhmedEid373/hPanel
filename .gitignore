@@ -28,3 +28,5 @@ Thumbs.db
 .idea/
 *.swp
 frontend/panel.db
+panel-server
+panel-settings.json
