@@ -1,0 +1,30 @@
+# Secrets & DB - ASLA commit etme
+backend/.env
+backend/panel.db
+backend/panel.db-shm
+backend/panel.db-wal
+backend/panel-settings.json
+
+# Compiled binaries
+backend/panel
+backend/panel-server
+
+# Frontend build output
+frontend/dist/
+frontend/node_modules/
+
+# Go
+backend/vendor/
+
+# Logs
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.vscode/
+.idea/
+*.swp
+frontend/panel.db
