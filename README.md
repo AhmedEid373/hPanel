@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="https://raw.githubusercontent.com/zynordev/hPanel/main/frontend/public/favicon.svg" width="80" height="80" alt="hPanel Logo" />
+<img src="https://raw.githubusercontent.com/zynordev/hPanel/main/favicon.svg" width="80" height="80" alt="hPanel Logo" />
 
 # hPanel
 
