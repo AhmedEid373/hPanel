@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>hPanel — Codebase Audit</title>
+<style>
+  :root{
+    --bg:#f6f8f9; --surface:#ffffff; --surface-2:#eef2f4; --border:#e0e5ea;
+    --ink:#132330; --ink-soft:#48586a; --ink-faint:#8695a5;
+    --accent:#0d7d76; --accent-soft:#e4f4f2;
+    --code-bg:#eef2f4; --code-ink:#0a6058;
+    --crit:#c62828; --crit-bg:#fbecec;
+    --high:#a95608; --high-bg:#fbf1e4;
+    --ok:#1a7f4b; --ok-bg:#e7f4ec;
+    --shadow:0 1px 2px rgba(19,35,48,.05), 0 8px 24px rgba(19,35,48,.05);
+    --font-sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --font-mono:ui-monospace,"SF Mono","JetBrains Mono",Menlo,Consolas,monospace;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0c131a; --surface:#121c25; --surface-2:#0e1720; --border:#213040;
+      --ink:#e6eef4; --ink-soft:#a0b1c1; --ink-faint:#607181;
+      --accent:#2dd4bf; --accent-soft:#0f302d;
+      --code-bg:#0e1a17; --code-ink:#5eead4;
+      --crit:#f4776f; --crit-bg:#271414;
+      --high:#f0b429; --high-bg:#271f10;
+      --ok:#54cf83; --ok-bg:#10231a;
+      --shadow:0 1px 2px rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35);
+    }
+  }
+  :root[data-theme="light"]{
+    --bg:#f6f8f9; --surface:#ffffff; --surface-2:#eef2f4; --border:#e0e5ea;
+    --ink:#132330; --ink-soft:#48586a; --ink-faint:#8695a5;
+    --accent:#0d7d76; --accent-soft:#e4f4f2;
+    --code-bg:#eef2f4; --code-ink:#0a6058;
+    --crit:#c62828; --crit-bg:#fbecec; --high:#a95608; --high-bg:#fbf1e4; --ok:#1a7f4b; --ok-bg:#e7f4ec;
+  }
+  :root[data-theme="dark"]{
+    --bg:#0c131a; --surface:#121c25; --surface-2:#0e1720; --border:#213040;
+    --ink:#e6eef4; --ink-soft:#a0b1c1; --ink-faint:#607181;
+    --accent:#2dd4bf; --accent-soft:#0f302d;
+    --code-bg:#0e1a17; --code-ink:#5eead4;
+    --crit:#f4776f; --crit-bg:#271414; --high:#f0b429; --high-bg:#271f10; --ok:#54cf83; --ok-bg:#10231a;
+  }
+
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--ink);
+    font-family:var(--font-sans); line-height:1.65;
+    font-size:16px; letter-spacing:.005em;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:70rem; margin:0 auto; padding:clamp(1.25rem,4vw,3.5rem) clamp(1rem,4vw,2rem) 4rem}
+  .prose{max-width:64ch}
+
+  /* ---- header ---- */
+  header.masthead{border-bottom:2px solid var(--ink); padding-bottom:1.75rem; margin-bottom:2.5rem}
+  .eyebrow{font-family:var(--font-mono); font-size:.72rem; letter-spacing:.22em; text-transform:uppercase;
+    color:var(--accent); font-weight:600; margin:0 0 .9rem}
+  h1{font-size:clamp(2.4rem,7vw,4rem); line-height:.98; letter-spacing:-.03em; font-weight:800;
+    margin:0 0 .5rem; text-wrap:balance}
+  h1 .h{color:var(--accent)}
+  .lede{font-size:clamp(1rem,2.4vw,1.18rem); color:var(--ink-soft); max-width:52ch; margin:.4rem 0 1.5rem; text-wrap:balance}
+  .meta{display:flex; flex-wrap:wrap; gap:.4rem .5rem; font-family:var(--font-mono); font-size:.75rem}
+  .meta span{background:var(--surface-2); border:1px solid var(--border); border-radius:6px;
+    padding:.28rem .55rem; color:var(--ink-soft); white-space:nowrap}
+  .meta span b{color:var(--ink); font-weight:600}
+
+  /* ---- section scaffolding ---- */
+  section{margin:3rem 0 0}
+  .sec-head{display:flex; align-items:baseline; gap:.85rem; margin:0 0 1.25rem; border-bottom:1px solid var(--border); padding-bottom:.6rem}
+  .sec-num{font-family:var(--font-mono); font-size:.95rem; font-weight:700; color:var(--accent); flex:none}
+  h2{font-size:clamp(1.35rem,3.4vw,1.7rem); letter-spacing:-.02em; font-weight:750; margin:0; text-wrap:balance}
+  h3{font-size:1.02rem; font-weight:700; margin:1.6rem 0 .5rem; letter-spacing:-.01em}
+  p{margin:.6rem 0}
+  a{color:var(--accent)}
+
+  /* ---- verdict summary grid ---- */
+  .summary{display:grid; grid-template-columns:repeat(auto-fit,minmax(15.5rem,1fr)); gap:.85rem; margin-top:1.75rem}
+  .card{background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:1.05rem 1.15rem;
+    box-shadow:var(--shadow); position:relative; overflow:hidden}
+  .card .k{font-family:var(--font-mono); font-size:.68rem; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-faint); margin:0 0 .35rem}
+  .card .v{font-weight:750; font-size:1.06rem; letter-spacing:-.01em; margin:0 0 .3rem; line-height:1.25}
+  .card .d{font-size:.86rem; color:var(--ink-soft); margin:0}
+
+  /* ---- pills ---- */
+  .pill{display:inline-flex; align-items:center; gap:.4rem; font-family:var(--font-mono); font-weight:600;
+    font-size:.7rem; letter-spacing:.03em; padding:.2rem .5rem; border-radius:999px; border:1px solid transparent; white-space:nowrap; vertical-align:middle}
+  .pill::before{content:""; width:.5rem; height:.5rem; border-radius:50%; background:currentColor; flex:none}
+  .pill.absent{color:var(--crit); background:var(--crit-bg)}
+  .pill.partial{color:var(--high); background:var(--high-bg)}
+  .pill.present{color:var(--ok); background:var(--ok-bg)}
+
+  /* ---- evidence citations ---- */
+  code, .cite{font-family:var(--font-mono); font-size:.82em}
+  .cite{background:var(--code-bg); color:var(--code-ink); padding:.08rem .38rem; border-radius:5px;
+    border:1px solid var(--border); white-space:nowrap}
+  p .cite, li .cite{font-size:.78rem}
+
+  ul.findings{list-style:none; padding:0; margin:1rem 0}
+  ul.findings > li{position:relative; padding:.55rem 0 .55rem 1.35rem; border-bottom:1px solid var(--border)}
+  ul.findings > li:last-child{border-bottom:0}
+  ul.findings > li::before{content:""; position:absolute; left:0; top:1.05rem; width:.5rem; height:.5rem;
+    border-radius:2px; background:var(--accent); opacity:.8}
+  ul.findings > li .lbl{font-weight:700}
+
+  /* ---- table ---- */
+  .table-wrap{overflow-x:auto; margin:1.25rem 0; border:1px solid var(--border); border-radius:12px; box-shadow:var(--shadow)}
+  table{border-collapse:collapse; width:100%; min-width:34rem; background:var(--surface)}
+  th,td{text-align:left; padding:.7rem .9rem; border-bottom:1px solid var(--border); vertical-align:top; font-size:.9rem}
+  thead th{background:var(--surface-2); font-family:var(--font-mono); font-size:.7rem; letter-spacing:.1em;
+    text-transform:uppercase; color:var(--ink-soft); font-weight:600}
+  tbody tr:last-child td{border-bottom:0}
+  td.cap{font-weight:650; white-space:nowrap}
+
+  /* ---- callout / security cards ---- */
+  .sev{background:var(--surface); border:1px solid var(--border); border-left-width:4px; border-radius:10px;
+    padding:.95rem 1.1rem; margin:.8rem 0; box-shadow:var(--shadow)}
+  .sev.crit{border-left-color:var(--crit)}
+  .sev.high{border-left-color:var(--high)}
+  .sev .tag{font-family:var(--font-mono); font-size:.66rem; letter-spacing:.12em; text-transform:uppercase; font-weight:700}
+  .sev.crit .tag{color:var(--crit)}
+  .sev.high .tag{color:var(--high)}
+  .sev .st{font-weight:700; margin:.15rem 0 .3rem; font-size:.98rem}
+  .sev p{margin:.25rem 0; font-size:.9rem; color:var(--ink-soft)}
+  .sev p .cite{color:var(--code-ink)}
+
+  .note{background:var(--accent-soft); border:1px solid var(--border); border-radius:10px; padding:.9rem 1.1rem;
+    font-size:.9rem; color:var(--ink-soft); margin:1rem 0}
+  .note b{color:var(--ink)}
+
+  /* ---- recommendations ---- */
+  ol.recs{counter-reset:r; list-style:none; padding:0; margin:1.25rem 0; display:grid; gap:.6rem}
+  ol.recs li{counter-increment:r; position:relative; background:var(--surface); border:1px solid var(--border);
+    border-radius:10px; padding:.85rem 1rem .85rem 3rem; box-shadow:var(--shadow); font-size:.92rem}
+  ol.recs li::before{content:counter(r); position:absolute; left:.85rem; top:.8rem; width:1.5rem; height:1.5rem;
+    border-radius:7px; background:var(--accent); color:#fff; font-family:var(--font-mono); font-weight:700;
+    font-size:.8rem; display:flex; align-items:center; justify-content:center}
+  @media (prefers-color-scheme: dark){ ol.recs li::before{color:#06231f} }
+  :root[data-theme="dark"] ol.recs li::before{color:#06231f}
+  ol.recs li .rt{font-weight:700}
+  .tier{font-family:var(--font-mono); font-size:.66rem; letter-spacing:.12em; text-transform:uppercase;
+    color:var(--ink-faint); font-weight:700; margin:1.5rem 0 .3rem}
+
+  footer{margin-top:3.5rem; padding-top:1.5rem; border-top:1px solid var(--border); color:var(--ink-faint); font-size:.82rem}
+  footer code{color:var(--ink-soft)}
+  .legend{display:flex; flex-wrap:wrap; gap:.5rem 1rem; margin:.5rem 0 0}
+  strong{font-weight:700}
+  ::selection{background:var(--accent); color:#fff}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">Codebase Audit · Read-only · Every claim cited to file:line</p>
+    <h1><span class="h">h</span>Panel</h1>
+    <p class="lede">A deep, file-by-file review of the Go + React hosting control panel — localization, API surface, multi-tenancy, templates, stack, and security.</p>
+    <div class="meta">
+      <span>repo <b>AhmedEid373/hPanel</b></span>
+      <span>branch <b>claude/hpanel-codebase-audit-jqq4hl</b></span>
+      <span>commit <b>425b52f</b></span>
+      <span>date <b>2026-07-04</b></span>
+      <span><b>~11.7k</b> LOC</span>
+      <span><b>45</b> Go · <b>42</b> TS/TSX</span>
+      <span>tests <b>0</b></span>
+    </div>
+  </header>
+
+  <!-- SUMMARY -->
+  <section aria-label="At a glance" style="margin-top:0">
+    <div class="summary">
+      <div class="card"><p class="k">1 · Localization</p><p class="v">No i18n system</p><p class="d">Turkish hardcoded across UI, API responses, generated sites &amp; docs. Language dropdown is a no-op.</p></div>
+      <div class="card"><p class="k">2 · API / White-label</p><p class="v">REST exists, undocumented</p><p class="d">Clean JSON under <code>/api</code>, but no OpenAPI, no API keys, single-origin CORS, no tenancy.</p></div>
+      <div class="card"><p class="k">3 · Multi-tenant</p><p class="v">Absent — all four</p><p class="d">No reseller tier, no resource ownership, no VPS/dedicated provisioning. Single-admin, single-host.</p></div>
+      <div class="card"><p class="k">4 · Templates</p><p class="v">Site generator only</p><p class="d">6 hardcoded HTML templates + a fixed software installer. No app marketplace / OS images.</p></div>
+      <div class="card"><p class="k">5 · Tech stack</p><p class="v">Single-node ceiling</p><p class="d">SQLite (single-writer), no queue, no cache, in-memory state, runs as root.</p></div>
+      <div class="card" style="border-color:var(--crit)"><p class="k" style="color:var(--crit)">Security · Bonus</p><p class="v">3 verified issues</p><p class="d">Committed cPanel creds, file-manager read bypass, weak default secrets.</p></div>
+    </div>
+  </section>
+
+  <!-- 1 -->
+  <section>
+    <div class="sec-head"><span class="sec-num">01</span><h2>Language / Localization</h2></div>
+    <p class="prose"><strong>Is there a real i18n system?</strong> No — Turkish is hardcoded everywhere; there is no localization layer.</p>
+    <ul class="findings">
+      <li><span class="lbl">Zero i18n libraries.</span> <span class="cite">frontend/package.json:12–26</span> lists no <code>i18next</code>/<code>react-i18next</code>/<code>react-intl</code>. A repo-wide grep for <code>i18n|useTranslation|locale</code> returns <strong>0 matches</strong>.</li>
+      <li><span class="lbl">Hardcoded Turkish UI</span> across ~14 TSX files (96 hits) — e.g. the entire nav in <span class="cite">Sidebar.tsx:13–23</span> (<em>İstatistikler, Dosyalar, Web Siteleri, Yazılımlar, Güvenlik, Kullanıcılar, Ayarlar</em>), logout <span class="cite">Sidebar.tsx:93</span>.</li>
+      <li><span class="lbl">Hardcoded Turkish API responses</span> — <span class="cite">settings_handler.go:141,158</span>, <span class="cite">websites_handler.go:31–41</span>, <span class="cite">dns_handler.go:88</span>, <span class="cite">install_handler.go:144,150</span>.</li>
+      <li><span class="lbl">Wizard-generated sites are <code>&lt;html lang="tr"&gt;</code></span> with Turkish copy — <span class="cite">wizard_handler.go:188,235,240</span> and all 6 templates.</li>
+      <li><span class="lbl">Installer &amp; README are 100% Turkish</span> — <span class="cite">install.sh</span>, <span class="cite">README.md</span>.</li>
+    </ul>
+    <h3>How the default is set — and why the switch does nothing</h3>
+    <p class="prose">Backend default is <span class="cite">settings_handler.go:74</span> <code>PanelLang:"tr"</code>, persisted to <code>/root/panel/panel-settings.json</code> (<span class="cite">settings_handler.go:20</span>). The Settings page renders a Türkçe/English dropdown at <span class="cite">SettingsPage.tsx:351–354</span> — but <code>panel_lang</code> is only <em>written</em>; it is read nowhere to translate the UI. <strong>Selecting “English” changes nothing on screen.</strong></p>
+    <div class="note"><b>To make English the default there is no single switch.</b> You must (a) replace every hardcoded string in ~14 TSX files, (b) translate backend response strings, (c) change <span class="cite">settings_handler.go:74</span>, (d) rewrite the 6 wizard templates, and (e) translate <code>install.sh</code>/<code>README.md</code>. The correct fix is to introduce a real i18n layer (e.g. <code>react-i18next</code> + <code>en/tr</code> JSON) and externalize strings.</div>
+  </section>
+
+  <!-- 2 -->
+  <section>
+    <div class="sec-head"><span class="sec-num">02</span><h2>API / White-labeling</h2></div>
+    <p class="prose">A REST API exists (all under <span class="cite">routes.go:14</span>, consistent <code>{success,data|error}</code> envelope in <span class="cite">utils/response.go</span>) but it is <strong>undocumented</strong> — no OpenAPI / Swagger / GraphQL anywhere in the repo.</p>
+    <h3>Could a custom-branded frontend talk only to the API?</h3>
+    <p class="prose">Technically yes for the admin surface, with real gaps for anything client-facing:</p>
+    <ul class="findings">
+      <li><span class="lbl">Auth is browser-shaped, not machine-shaped.</span> JWT access token + <strong>HttpOnly refresh cookie</strong> (<span class="cite">auth_handler.go</span>, <span class="cite">middleware/auth.go:15–22</span>). There are <strong>no API keys / PATs</strong> for headless clients.</li>
+      <li><span class="lbl">CORS is single-origin.</span> <span class="cite">main.go:66–76</span> allows exactly one origin (hardcoded fallback <code>panel.bilgicoderteam.tr</code>).</li>
+      <li><span class="lbl">Backend serves the bundled SPA</span> (<span class="cite">main.go:97–104</span>) — deploy-level coupling only; a headless frontend can ignore it and hit <code>/api</code>. No business-logic coupling.</li>
+    </ul>
+    <div class="note"><b>What actually blocks a headless white-label is the absence of tenancy.</b> Every route is <code>RequireRole("admin")</code> and global to one host — there are no per-client-scoped routes, so “end clients never see hPanel branding” requires building the multi-tenant API surface first.</div>
+  </section>
+
+  <!-- 3 -->
+  <section>
+    <div class="sec-head"><span class="sec-num">03</span><h2>Multi-tenant Hosting Capability</h2></div>
+    <p class="prose">Roles are a flat two-value enum — <code>admin</code> / <code>subuser</code> (<span class="cite">models/user.go:12–14</span>), with <strong>no ownership or parent FKs</strong> on any resource. Nearly every route is admin-only, so a <code>subuser</code> can reach almost nothing operational.</p>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Capability</th><th>Verdict</th><th>Evidence</th></tr></thead>
+        <tbody>
+          <tr><td class="cap">Clients self-provision websites</td><td><span class="pill absent">Not present</span></td><td>Website create/delete is <strong>admin-only</strong> <span class="cite">routes.go:97</span>; sites are global on-disk nginx configs, not owned DB rows <span class="cite">websites_handler.go:20–23</span>.</td></tr>
+          <tr><td class="cap">Clients provision their own VPS</td><td><span class="pill absent">Not present</span></td><td>No VM/VPS provisioning at all — no libvirt/kvm/proxmox/terraform/cloud-init. “VPS” is only branding <span class="cite">install.sh:35</span>.</td></tr>
+          <tr><td class="cap">Dedicated server management</td><td><span class="pill absent">Not present</span></td><td>Metrics/files/terminal target the <strong>local</strong> host via gopsutil <span class="cite">metrics_service.go:46–112</span> &amp; <code>os/exec</code>. No remote-node concept.</td></tr>
+          <tr><td class="cap">Reseller hierarchy (sub-clients)</td><td><span class="pill absent">Not present</span></td><td>Only admin/subuser, no hierarchy <span class="cite">models/user.go:9–28</span>; no billing/plan models anywhere.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="prose">All four are <em>buildable</em> but require foundational work: an ownership/tenancy model (owner FK on every resource), per-tenant scoping in every handler, a real DB, and — for VPS/dedicated — an external hypervisor/cloud integration for which there is currently <strong>no seam</strong> in the code.</p>
+  </section>
+
+  <!-- 4 -->
+  <section>
+    <div class="sec-head"><span class="sec-num">04</span><h2>Template Library</h2></div>
+    <p class="prose">Two things exist; neither is an app marketplace with per-client one-click installs.</p>
+    <ul class="findings">
+      <li><span class="lbl">Website Wizard = a static-site generator.</span> 6 built-in templates (landing, portfolio, business, coming-soon, linkbio, blog) returned by <span class="cite">wizard_handler.go:701–709</span>, emitted as hardcoded Go string literals (<span class="cite">wizard_handler.go:167–698</span>). Not extensible without editing Go.</li>
+      <li><span class="lbl">Software installer catalog.</span> A hardcoded Go slice of <code>apt</code>/<code>curl | sh</code> commands run as root — <span class="cite">install_handler.go:37–94</span>: nginx, php, node, DBs, redis, docker, casaos, composer, and a bare <strong>WordPress</strong> untar into <code>/var/www/wordpress</code> <span class="cite">install_handler.go:88–90</span>.</li>
+    </ul>
+    <div class="note"><b>Missing:</b> no Softaculous-style app catalog, no e-commerce/CMS presets beyond the WordPress untar, no OS images for VPS/server provisioning, no per-client scoping, and no data-driven template config — both lists are hardcoded in Go.</div>
+  </section>
+
+  <!-- 5 -->
+  <section>
+    <div class="sec-head"><span class="sec-num">05</span><h2>Tech Stack &amp; Scaling</h2></div>
+    <h3>Actual stack (from manifests)</h3>
+    <ul class="findings">
+      <li><span class="lbl">Backend</span> <span class="cite">go.mod</span> — Go 1.22 · Fiber v2 · GORM · <strong>SQLite</strong> · JWT · WebSocket · PTY · gopsutil.</li>
+      <li><span class="lbl">Frontend</span> <span class="cite">package.json</span> — React 19 · TypeScript 5.9 · Vite 8 · Tailwind 3 · Zustand 5 · Recharts · xterm.js.</li>
+      <li><span class="lbl">Deploy</span> — single Go binary under systemd <strong>as root</strong> <span class="cite">install.sh:143,163</span>, behind nginx, one host. No Docker/k8s.</li>
+    </ul>
+    <h3>Specific bottlenecks in the actual code</h3>
+    <ul class="findings">
+      <li><span class="lbl">SQLite, single-writer</span> — <span class="cite">database.go:28</span> forces <code>SetMaxOpenConns(1)</code>; all writes serialize.</li>
+      <li><span class="lbl">Single-host by design</span> — the panel manages only the box it runs on (local <code>/proc</code> + <code>os/exec</code>). It cannot manage a fleet.</li>
+      <li><span class="lbl">In-memory state ⇒ no horizontal scaling</span> — WS hub is an in-process map <span class="cite">ws_hub.go:26</span> (no Redis pub/sub); install jobs are an in-memory map <span class="cite">install_handler.go:33–34</span>; Pterodactyl state is a global singleton <span class="cite">pterodactyl_handler.go:23</span>.</li>
+      <li><span class="lbl">No job queue</span> — background work is ad-hoc goroutines with no persistence/retry; a restart loses running-job state.</li>
+      <li><span class="lbl">Synchronous <code>os/exec</code> in the request path</span> — <span class="cite">settings_handler.go:147</span>, <span class="cite">software_handler.go:80</span>.</li>
+    </ul>
+    <div class="note"><b>Rough capacity estimate (not precise).</b> As a <b>multi-tenant hosting/reseller platform</b> it currently supports <b>~1 tenant</b> (the admin) and provisions <b>0</b> remote clients/VPS. As a <b>single-server admin panel</b> — its real design point — it comfortably handles <b>1 managed server</b> with <b>low-tens of concurrent dashboards</b> (metrics computed once every 2s and fanned out, <span class="cite">ws_hub.go:66–88</span>) and a handful of concurrent installs. Reaching even tens of paying clients each self-managing sites means <b>re-architecting</b> (tenancy + Postgres + queue + per-host agent), not tuning.</div>
+  </section>
+
+  <!-- SECURITY -->
+  <section>
+    <div class="sec-head"><span class="sec-num">!</span><h2>Security Flags <span style="font-weight:500;font-size:.8rem;color:var(--ink-faint)">— verified firsthand, outside the six questions</span></h2></div>
+    <div class="sev crit">
+      <div class="tag">Critical</div>
+      <div class="st">Hardcoded cPanel credentials committed to source</div>
+      <p><span class="cite">dns_handler.go:18–20</span> — a hardcoded cPanel host, username, and <strong>plaintext password</strong> are committed to source (values redacted in this report — see the file directly); plus <code>InsecureSkipVerify:true</code> at <span class="cite">dns_handler.go:25</span>. DNS is a proxy to that single cPanel account — no per-tenant mapping. <strong>Rotate this credential immediately</strong>, since it exists in git history.</p>
+    </div>
+    <div class="sev crit">
+      <div class="tag">Critical</div>
+      <div class="st">File-manager read/list bypasses the forbidden-path blacklist</div>
+      <p><code>rootAllowed="/"</code> <span class="cite">files_handler.go:18</span>; <code>FilesList</code> <span class="cite">files_handler.go:84</span> and <code>FilesRead</code> <span class="cite">files_handler.go:131</span> call <code>sanitizePath</code> — not <code>sanitizePathSafe</code> <span class="cite">files_handler.go:61</span>. So <code>/etc/shadow</code>, <code>.env</code>, and <code>panel.db</code> are readable via the API despite <code>forbiddenPaths</code> <span class="cite">files_handler.go:21–29</span> — contradicting README security claims <span class="cite">README.md:70,251</span>.</p>
+    </div>
+    <div class="sev high">
+      <div class="tag">High</div>
+      <div class="st">Weak default secrets &amp; root execution</div>
+      <p><span class="cite">config.go:34–40</span> ships <code>change-me…</code> JWT secrets and <code>admin123</code> as fallbacks; the service runs as <code>root</code> <span class="cite">install.sh:163</span>, giving the file manager / terminal full-host reach.</p>
+    </div>
+  </section>
+
+  <!-- 6 -->
+  <section>
+    <div class="sec-head"><span class="sec-num">06</span><h2>Recommendations</h2></div>
+    <p class="prose">Prioritized by impact ÷ effort.</p>
+    <p class="tier">Do first — high impact, low effort</p>
+    <ol class="recs">
+      <li><span class="rt">Fix the verified security holes.</span> Move cPanel creds to env/secrets &amp; drop <code>InsecureSkipVerify</code>; make <code>FilesRead</code>/<code>FilesList</code> use <code>sanitizePathSafe</code>; stop running as root; force non-default secrets.</li>
+      <li><span class="rt">Introduce a real i18n layer</span> (<code>react-i18next</code> + <code>en/tr</code> JSON), externalize all strings, and wire <code>panel_lang</code> to actually switch — making English-default a config flip.</li>
+      <li><span class="rt">Add API-key / PAT auth + publish an OpenAPI spec</span> to enable headless integrations and a custom-branded frontend without the browser-cookie dance.</li>
+    </ol>
+    <p class="tier">Foundational — higher effort, unlocks the platform vision</p>
+    <ol class="recs" start="4">
+      <li><span class="rt">Tenancy model.</span> Add an <code>owner_id</code> FK to every resource, persist websites in the DB (not just on-disk nginx), enforce per-tenant scoping in every handler, and add a <code>reseller</code> role tier. The keystone for everything client-facing.</li>
+      <li><span class="rt">Swap SQLite → Postgres and add a job queue</span> (e.g. asynq/Redis); move provisioning to durable background jobs; externalize WS fan-out via Redis pub/sub for multi-replica.</li>
+      <li><span class="rt">Agent-per-host model.</span> To manage many servers/VPS, talk to remote nodes via a lightweight agent / SSH executor instead of only local <code>os/exec</code>.</li>
+      <li><span class="rt">Billing / reseller layer</span> (WHMCS-style): plans, quotas, invoicing — none exists today. Build after tenancy.</li>
+      <li><span class="rt">Real VPS/dedicated provisioning.</span> Integrate a hypervisor/cloud API + OS-image catalog — currently no seam at all.</li>
+    </ol>
+  </section>
+
+  <footer>
+    <p><strong>Method:</strong> read-only review. Load-bearing claims were verified by opening the cited file; a 13-agent whole-repo sweep confirmed the negatives (no i18n, reseller, VPS, queue, Docker, billing, GraphQL, or non-SQLite driver). Every claim above cites <code>file:line</code>.</p>
+    <p class="legend">
+      <span class="pill absent">Not present</span>
+      <span class="pill partial">Partial</span>
+      <span class="pill present">Present</span>
+    </p>
+    <p style="margin-top:1rem"><strong>Not verified:</strong> exact ahead/behind vs <code>upstream</code> (zynordev/hPanel) — requires <code>git remote add upstream … &amp;&amp; git fetch upstream</code>, which was not performed. From commit history the fork appears to carry no divergent feature commits, but counts are unconfirmed.</p>
+  </footer>
+
+</div>
+</body>
+</html>
